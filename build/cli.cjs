@@ -5432,23 +5432,39 @@ async function zkeyExportVerificationKey(zkeyName, logger) {
     return res;
 }
 
+function extractLimbs(num) {
+    const mask = (1n << 256n) - 1n;
+    return [num & mask, num >> 256n];
+}
 
 async function groth16Vk(zkey, fd, sections) {
     const curve = await getCurveFromQ(zkey.q);
     const sG1 = curve.G1.F.n8 * 2;
 
     const alphaBeta = await curve.pairing(zkey.vk_alpha_1, zkey.vk_beta_2);
+    const vk_alpha_1 = curve.G1.toObject(zkey.vk_alpha_1);
+    const vk_beta_2 = curve.G2.toObject(zkey.vk_beta_2);
+    const vk_gamma_2 = curve.G2.toObject(zkey.vk_gamma_2);
+    const vk_delta_2 = curve.G2.toObject(zkey.vk_delta_2);
 
     let vKey = {
         protocol: zkey.protocol,
         curve: curve.name,
         nPublic: zkey.nPublic,
+        q: zkey.q,
+        q_limbs: extractLimbs(zkey.q),
+        r: zkey.r,
+        r_limbs: extractLimbs(zkey.r),
 
-        vk_alpha_1: curve.G1.toObject(zkey.vk_alpha_1),
+        vk_alpha_1: vk_alpha_1,
+        vk_alpha_1_limbs: vk_alpha_1.map(extractLimbs),
 
-        vk_beta_2: curve.G2.toObject(zkey.vk_beta_2),
-        vk_gamma_2: curve.G2.toObject(zkey.vk_gamma_2),
-        vk_delta_2: curve.G2.toObject(zkey.vk_delta_2),
+        vk_beta_2: vk_beta_2,
+        vk_beta_2_limbs: vk_beta_2.map(x => x.map(extractLimbs)),
+        vk_gamma_2: vk_gamma_2,
+        vk_gamma_2_limbs: vk_gamma_2.map(x => x.map(extractLimbs)),
+        vk_delta_2: vk_delta_2,
+        vk_delta_2_limbs: vk_delta_2.map(x => x.map(extractLimbs)),
 
         vk_alphabeta_12: curve.Gt.toObject(alphaBeta)
     };
@@ -5457,10 +5473,12 @@ async function groth16Vk(zkey, fd, sections) {
     ///////////
     await binFileUtils__namespace.startReadUniqueSection(fd, sections, 3);
     vKey.IC = [];
+    vKey.IC_limbs = [];
     for (let i = 0; i <= zkey.nPublic; i++) {
         const buff = await fd.read(sG1);
         const P = curve.G1.toObject(buff);
         vKey.IC.push(P);
+        vKey.IC_limbs.push(P.map(extractLimbs));
     }
     await binFileUtils__namespace.endReadSection(fd);
 
@@ -5598,7 +5616,12 @@ async function exportSolidityVerifier(zKeyName, templates, logger) {
         return fflonkExportSolidityVerifier(verificationKey, templates, logger);
     }
 
-    let template = templates[verificationKey.protocol];
+    let template;
+    if ("groth16" === verificationKey.protocol && "bls12381" === verificationKey.curve) {
+        template = templates["groth16_bls12381"];
+    } else {
+        template = templates[verificationKey.protocol];
+    }
 
     return ejs__default["default"].render(template, verificationKey);
 }
@@ -13119,10 +13142,12 @@ async function zkeyExportSolidityVerifier(params, options) {
 
     if (await fileExists(path__default["default"].join(__dirname$1, "templates"))) {
         templates.groth16 = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "templates", "verifier_groth16.sol.ejs"), "utf8");
+        templates.groth16_bls12381 = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "templates", "verifier_groth16_bls12381.sol.ejs"), "utf8");
         templates.plonk = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "templates", "verifier_plonk.sol.ejs"), "utf8");
         templates.fflonk = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "templates", "verifier_fflonk.sol.ejs"), "utf8");
     } else {
         templates.groth16 = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "..", "templates", "verifier_groth16.sol.ejs"), "utf8");
+        templates.groth16_bls12381 = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "..", "templates", "verifier_groth16_bls12381.sol.ejs"), "utf8");
         templates.plonk = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "..", "templates", "verifier_plonk.sol.ejs"), "utf8");
         templates.fflonk = await fs__default["default"].promises.readFile(path__default["default"].join(__dirname$1, "..", "templates", "verifier_fflonk.sol.ejs"), "utf8");
     }

@@ -6353,7 +6353,11 @@ async function exportSolidityVerifier(zKeyName, templates, logger) {
         return fflonkExportSolidityVerifier(verificationKey, templates, logger);
     }
 
-    let template = templates[verificationKey.protocol];
+    if ("groth16" === verificationKey.protocol && "bls12381" === verificationKey.curve) {
+        template = templates["groth16_bls12381"];
+    } else {
+        template = templates[verificationKey.protocol];
+    }
 
     return ejs__default["default"].render(template, verificationKey);
 }
