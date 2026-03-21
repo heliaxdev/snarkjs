@@ -6289,6 +6289,11 @@ function p256$2(n) {
     return nstr;
 }
 
+function p512$2(n) {
+    let [a, b] = extractLimbs(n);
+    return `${p256$2(b)}, ${p256$2(a)}`;
+}
+
 async function groth16ExportSolidityCallData(_proof, _pub) {
     const proof = unstringifyBigInts$7(_proof);
     const pub = unstringifyBigInts$7(_pub);
@@ -6300,10 +6305,17 @@ async function groth16ExportSolidityCallData(_proof, _pub) {
     }
 
     let S;
-    S=`[${p256$2(proof.pi_a[0])}, ${p256$2(proof.pi_a[1])}],` +
-        `[[${p256$2(proof.pi_b[0][1])}, ${p256$2(proof.pi_b[0][0])}],[${p256$2(proof.pi_b[1][1])}, ${p256$2(proof.pi_b[1][0])}]],` +
-        `[${p256$2(proof.pi_c[0])}, ${p256$2(proof.pi_c[1])}],` +
-        `[${inputs}]`;
+    if ("groth16" === _proof.protocol && "bls12381" === _proof.curve) {
+        S=`[${p512$2(proof.pi_a[0])}, ${p512$2(proof.pi_a[1])}],` +
+            `[[${p512$2(proof.pi_b[0][1])}, ${p512$2(proof.pi_b[0][0])}],[${p512$2(proof.pi_b[1][1])}, ${p512$2(proof.pi_b[1][0])}]],` +
+            `[${p512$2(proof.pi_c[0])}, ${p512$2(proof.pi_c[1])}],` +
+            `[${inputs}]`;
+    } else {
+        S=`[${p256$2(proof.pi_a[0])}, ${p256$2(proof.pi_a[1])}],` +
+            `[[${p256$2(proof.pi_b[0][1])}, ${p256$2(proof.pi_b[0][0])}],[${p256$2(proof.pi_b[1][1])}, ${p256$2(proof.pi_b[1][0])}]],` +
+            `[${p256$2(proof.pi_c[0])}, ${p256$2(proof.pi_c[1])}],` +
+            `[${inputs}]`;
+    }
 
     return S;
 }
